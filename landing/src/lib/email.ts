@@ -1,4 +1,5 @@
 // Mise en forme de l'e-mail de notification envoyé à la boutique.
+import { phrases, type Repartition } from "./parfums";
 import { BALLON, BOUGIE, BOUTIQUES, DECO, PRESENTATIONS, type BoutiqueId } from "./catalogue";
 import { formatDateFr } from "./dates";
 import { LIBELLES_TYPE, type Demande } from "./schema";
@@ -12,13 +13,24 @@ const presentationLabel = (id: string) => {
   return p ? `${p.label} (${p.detail})` : id;
 };
 
-function lignesCommande(d: { nb_donuts: number; nb_minis: number; presentation: string; deco?: string; parfums: string[] }): Ligne[] {
+function lignesParfums(d: { parfums: string[]; repartition?: Repartition }): Ligne[] {
+  const r = d.repartition ?? {};
+  if (Object.keys(r).length === 0) return [["Parfums", d.parfums.length ? d.parfums.join(", ") : "Non précisés (à définir avec la boutique)"]];
+  const lignes: Ligne[] = [];
+  const c = phrases(r, "c");
+  const m = phrases(r, "m");
+  if (c) lignes.push(["Parfums – donuts classiques", c]);
+  if (m) lignes.push(["Parfums – mini donuts", m]);
+  return lignes;
+}
+
+function lignesCommande(d: { nb_donuts: number; nb_minis: number; presentation: string; deco?: string; parfums: string[]; repartition?: Repartition }): Ligne[] {
   return [
     ["Donuts classiques", String(d.nb_donuts)],
     ["Mini donuts", String(d.nb_minis)],
     ["Présentation", presentationLabel(d.presentation)],
     [DECO.label, d.deco === "on" ? `Oui (${DECO.detail})` : "Non"],
-    ["Parfums", d.parfums.length ? d.parfums.join(", ") : "Non précisés"],
+    ...lignesParfums(d),
   ];
 }
 

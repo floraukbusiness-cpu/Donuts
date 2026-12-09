@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
-import { dateMaximum, dateMinimum, dateMinimumSurPlace } from "@/lib/dates";
+import { BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_OUVERTS, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
+import { DELAI_MIN_JOURS, dateMaximum, dateMinimum, dateMinimumSurPlace } from "@/lib/dates";
 import {
   EVENEMENTS,
   formDataToObject,
@@ -17,6 +17,7 @@ import { Calendrier } from "./Calendrier";
 import { ChoixParfums } from "./ChoixParfums";
 import { Champ, Choix, Erreur, Liste, Zone } from "./champs";
 import { PhotosInspiration } from "./PhotosInspiration";
+import { RepartitionParfums } from "./RepartitionParfums";
 import { PHOTOS_TOTAL_MAX_OCTETS } from "@/lib/photos";
 
 type Props = { type: TypeDemande; utm: Partial<Record<(typeof UTM_KEYS)[number], string>>; boutique: BoutiqueId };
@@ -33,7 +34,11 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
   const [maxDate, setMaxDate] = useState("");
   const [minSurPlace, setMinSurPlace] = useState("");
   const [dateSurPlace, setDateSurPlace] = useState("");
+  const [dateEmporter, setDateEmporter] = useState("");
   const [enfants, setEnfants] = useState(0);
+  // Quantités commandées : servent à calculer le total des parfums
+  const [nbDonuts, setNbDonuts] = useState(0);
+  const [nbMinis, setNbMinis] = useState(0);
   const [apport, setApport] = useState("");
 
   // Champs qui font apparaître d'autres champs
@@ -120,6 +125,21 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
   }
 
   const err = (k: string) => erreurs[k];
+  // Calendrier des demandes « à emporter » : lundi au samedi, à partir de J+5 ; les autres jours sont grisés.
+  const calendrierEmporter = (label: string, erreur?: string) =>
+    minDate && maxDate ? (
+      <Calendrier
+        name="date"
+        label={label}
+        aide={`Nous avons besoin d'au moins ${DELAI_MIN_JOURS} jours pour préparer votre commande : les jours disponibles sont en rose, les autres sont bloqués. La boutique est fermée le dimanche.`}
+        min={minDate}
+        max={maxDate}
+        joursOuverts={JOURS_OUVERTS}
+        valeur={dateEmporter}
+        onChange={setDateEmporter}
+        erreur={erreur}
+      />
+    ) : null;
   const titreDate =
     type === "anniversaire" ? "Date de l'anniversaire" : type === "personnalisee" ? "Date de retrait" : "Date de la première commande";
 
@@ -201,18 +221,7 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
               <Erreur id="mode-err" message={err("mode")} />
             </>
           )}
-          {mode === "a_emporter" && (
-            <Champ
-              name="date"
-              label="Date de l'anniversaire"
-              requis
-              type="date"
-              min={minDate || undefined}
-              max={maxDate || undefined}
-              aide="Nous avons besoin d'au moins 7 jours pour préparer votre commande : les dates plus proches ne peuvent pas être choisies. La boutique est fermée le dimanche."
-              erreur={err("date")}
-            />
-          )}
+          {mode === "a_emporter" && calendrierEmporter("Date de l'anniversaire", err("date"))}
           {mode === "sur_place" && minSurPlace && (
             <>
               <Calendrier
@@ -325,8 +334,8 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
             Donut nappé ou fourré : {PRIX.donut} · Mini donut : {PRIX.mini} · Minimum {MINIMUM_DONUTS} donuts.
           </p>
           <div className="grid grid-cols-2 gap-4">
-            <Champ name="nb_donuts" label="Donuts classiques" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_donuts")} />
-            <Champ name="nb_minis" label="Mini donuts" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_minis")} />
+            <Champ name="nb_donuts" label="Donuts classiques" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_donuts")} onChange={(e) => setNbDonuts(Math.max(0, parseInt(e.target.value, 10) || 0))} />
+            <Champ name="nb_minis" label="Mini donuts" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_minis")} onChange={(e) => setNbMinis(Math.max(0, parseInt(e.target.value, 10) || 0))} />
           </div>
           <Choix
             name="presentation"
@@ -341,7 +350,7 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
               {DECO.label} · {DECO.detail}
             </span>
           </label>
-          <ChoixParfums erreur={err("parfums")} />
+          <RepartitionParfums nbDonuts={nbDonuts} nbMinis={nbMinis} erreur={err("parfums")} />
           {type === "anniversaire" && (
             <>
               <Zone name="theme" label="Thème et couleurs souhaités" rows={2} erreur={err("theme")} />
@@ -354,16 +363,7 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
       {/* ── Date + retrait ───────────────────────────── */}
       {type !== "anniversaire" && (
       <Groupe titre={type === "personnalisee" ? "Retrait en boutique" : "Date"}>
-        <Champ
-          name="date"
-          label={titreDate}
-          requis
-          type="date"
-          min={minDate || undefined}
-          max={maxDate || undefined}
-          aide="Nous avons besoin d'au moins 7 jours pour préparer votre commande : les dates plus proches ne peuvent pas être choisies. La boutique est fermée le dimanche."
-          erreur={err("date")}
-        />
+        {calendrierEmporter(titreDate, err("date"))}
         {type === "personnalisee" && (
           <Champ name="heure_retrait" label="Heure de retrait" requis type="time" min={shop.ouverture} max={heureRetraitMax(shop)} step={900} aide={`Entre ${heureLisible(shop.ouverture)} et ${heureLisible(shop.fermeture)}.`} erreur={err("heure_retrait")} />
         )}

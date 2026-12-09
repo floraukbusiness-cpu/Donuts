@@ -67,7 +67,8 @@ Supabase → **Table Editor** :
 | Première page « Lyon ou Strasbourg ? » | [`src/app/page.tsx`](src/app/page.tsx) |
 | Photos du diaporama de chaque carte (Anniversaire, Personnalisée, Pro) | [`src/components/Demandes.tsx`](src/components/Demandes.tsx) : liste `photos` de la carte (une ligne par photo) |
 | Mentions légales (bloc `EDITEUR` **à compléter**) | [`src/app/mentions-legales/page.tsx`](src/app/mentions-legales/page.tsx) |
-| Champs des formulaires et règles (J+7, horaires de retrait…) | [`src/lib/schema.ts`](src/lib/schema.ts), [`src/components/FormulaireDemande.tsx`](src/components/FormulaireDemande.tsx) |
+| Délai minimum avant la date souhaitée (5 jours) | [`src/lib/dates.ts`](src/lib/dates.ts) : `DELAI_MIN_JOURS` ; pour l'anniversaire sur place : `DELAI_SUR_PLACE_JOURS` dans `catalogue.ts` |
+| Champs des formulaires et règles (délai de 5 jours, horaires de retrait…) | [`src/lib/schema.ts`](src/lib/schema.ts), [`src/components/FormulaireDemande.tsx`](src/components/FormulaireDemande.tsx) |
 | Couleurs de la charte | [`src/app/globals.css`](src/app/globals.css) (bloc `@theme`) |
 
 Le plus simple : modifier le fichier directement sur GitHub (icône crayon → **Commit changes**). Vercel remet le site en ligne en 1 à 2 minutes.
@@ -87,11 +88,11 @@ Le plus simple : modifier le fichier directement sur GitHub (icône crayon → *
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm test             # règles de validation (dates J+7, minimum, SIRET…)
+npm test             # règles de validation (délai de 5 jours, répartition des parfums, minimum, SIRET…)
 npm run build
 npm run test:e2e     # parcours complets mobile + ordinateur, avec un faux Supabase/Resend local
 ```
 
-Les tests de bout en bout (`e2e/`) remplissent et envoient chacun des 3 formulaires, vérifient l'enregistrement (type, champs, UTM), l'e-mail (objet `[TYPE]`, contenu complet), le blocage des dates à moins de 7 jours, l'anti-spam (champ invisible + délai minimum), le minimum de 6 donuts, l'absence de défilement horizontal sur mobile et l'accessibilité (axe, WCAG 2.2 AA).
+Les tests de bout en bout (`e2e/`) remplissent et envoient chacun des 3 formulaires, vérifient l'enregistrement (type, champs, UTM), l'e-mail (objet `[TYPE]`, contenu complet), le blocage des dates à moins de 5 jours et des dimanches dans les calendriers, la répartition des parfums (total en direct, alerte, contrôle serveur), l'anti-spam (champ invisible + délai minimum), le minimum de 6 donuts, l'absence de défilement horizontal sur mobile et l'accessibilité (axe, WCAG 2.2 AA).
 
 Anti-spam : champ invisible `site_web` + envoi refusé s'il arrive moins de 3 secondes après l'affichage du formulaire. Les robots reçoivent une fausse confirmation et rien n'est enregistré.

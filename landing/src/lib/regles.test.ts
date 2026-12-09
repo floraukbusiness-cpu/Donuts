@@ -5,11 +5,11 @@ import { valider } from "./schema";
 import { CRENEAUX_SUR_PLACE } from "./catalogue";
 
 describe("dates", () => {
-  it("J+7 calculé à l'heure de Lyon", () => {
+  it("J+5 calculé à l'heure de Lyon", () => {
     // 9 nov. 2026 23h30 à Paris = 22h30 UTC
     const now = new Date("2026-11-09T22:30:00Z");
     expect(aujourdhuiParis(now)).toBe("2026-11-09");
-    expect(dateMinimum(now)).toBe("2026-11-16");
+    expect(dateMinimum(now)).toBe("2026-11-14");
   });
   it("passage de mois / d'année", () => {
     expect(ajouterJours("2026-12-28", 7)).toBe("2027-01-04");
@@ -40,10 +40,10 @@ describe("anniversaire sur place : calendrier et créneaux", () => {
   it("5 créneaux d'1 h entre 11h et 18h, avec 30 min de pause", () => {
     expect(CRENEAUX_SUR_PLACE).toEqual(["11h00 – 12h00", "12h30 – 13h30", "14h00 – 15h00", "15h30 – 16h30", "17h00 – 18h00"]);
   });
-  it("J+5 pour le sur place (J+7 sinon)", () => {
+  it("J+5 pour tous les formulaires, sur place compris", () => {
     const now = new Date("2026-11-09T10:00:00Z");
     expect(dateMinimumSurPlace(now)).toBe("2026-11-14");
-    expect(dateMinimum(now)).toBe("2026-11-16");
+    expect(dateMinimum(now)).toBe("2026-11-14");
     expect(jourSemaine("2026-11-14")).toBe(6); // samedi
   });
 });

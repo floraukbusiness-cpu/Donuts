@@ -12,6 +12,15 @@ const IMAGES_MAX = 3;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 const DELAI_MIN_REMPLISSAGE_MS = 3000; // un humain met plus de 3 s à remplir le formulaire
 
+/** Détails enregistrés : si des parfums ont été répartis, la liste `parfums` reprend leurs noms (pratique dans Supabase). */
+function detailsFinaux(details: object, inspirations: string[]): Record<string, unknown> {
+  const d: Record<string, unknown> = { ...details };
+  const rep = d.repartition as Record<string, unknown> | undefined;
+  if (rep && Object.keys(rep).length) d.parfums = Object.keys(rep);
+  if (inspirations.length) d.inspirations = inspirations;
+  return d;
+}
+
 const ok = () => NextResponse.json({ ok: true });
 
 export async function POST(req: Request) {
@@ -68,7 +77,7 @@ export async function POST(req: Request) {
     date_souhaitee: date,
     message: message || null,
     source: source || null,
-    details: images.length ? { ...details, inspirations: images.map((i) => i.path) } : details,
+    details: detailsFinaux(details, images.map((i) => i.path)),
     image_path: images[0]?.path ?? null,
     ...utm,
     email_envoye: false,

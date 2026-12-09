@@ -1,6 +1,6 @@
 import { DELAI_SUR_PLACE_JOURS } from "./catalogue";
 
-export const DELAI_MIN_JOURS = 7;
+export const DELAI_MIN_JOURS = 5; // délai minimum entre la demande et la date souhaitée
 
 /** Date du jour à Lyon, au format AAAA-MM-JJ (indépendant du fuseau du serveur). */
 export function aujourdhuiParis(now: Date = new Date()): string {
@@ -19,7 +19,7 @@ export function ajouterJours(iso: string, n: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Première date sélectionnable : aujourd'hui + 7 jours. */
+/** Première date sélectionnable : aujourd'hui + 5 jours. */
 export function dateMinimum(now: Date = new Date()): string {
   return ajouterJours(aujourdhuiParis(now), DELAI_MIN_JOURS);
 }

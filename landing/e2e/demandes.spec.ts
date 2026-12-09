@@ -33,9 +33,28 @@ async function coordonnees(page: Page) {
   await f.locator('[name="email"]').fill("camille@example.com");
 }
 
-async function finir(page: Page, date: string | null = dansJours(10)) {
+/** Clique un jour précis dans le calendrier (en changeant de mois si besoin). */
+async function choisirJourCalendrier(page: Page, iso: string) {
   const f = page.locator("form");
-  if (date) await f.locator('[name="date"]').fill(date);
+  const bouton = f.locator(`button[data-date="${iso}"]`);
+  for (let i = 0; i < 3 && (await bouton.count()) === 0; i++) await f.getByRole("button", { name: "Mois suivant" }).click();
+  await bouton.click();
+}
+
+/** Jours cliquables du calendrier affiché et du mois suivant (puis retour au mois affiché). */
+async function joursDisponibles(page: Page): Promise<string[]> {
+  const f = page.locator("form");
+  const lire = () => f.locator("table button:not([disabled])").evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.date!));
+  const mois1 = await lire();
+  await f.getByRole("button", { name: "Mois suivant" }).click();
+  const mois2 = await lire();
+  await f.getByRole("button", { name: "Mois précédent" }).click();
+  return [...mois1, ...mois2];
+}
+
+async function finir(page: Page, date: string | null = ouvrable(10)) {
+  const f = page.locator("form");
+  if (date) await choisirJourCalendrier(page, date);
   await f.locator('[name="message"]').fill("Merci !");
   await f.locator('[name="source"]').selectOption("Instagram");
   await f.locator('[name="rgpd"]').check();
@@ -74,10 +93,11 @@ async function choisirJourSurPlace(page: Page, avecJour?: string): Promise<strin
   return f.locator('input[name="date"]').evaluate((el) => (el as HTMLInputElement).value);
 }
 
-async function cocherParfum(page: Page, categorie: string, parfum: string) {
+/** Règle la quantité d'un parfum (classiques par défaut) dans sa catégorie. */
+async function parfum(page: Page, categorie: string, nom: string, quantite: number, taille: "classiques" | "mini" = "classiques") {
   const cat = page.locator("form details", { hasText: categorie }).first();
-  await cat.locator("summary").click();
-  await cat.getByLabel(parfum, { exact: true }).check();
+  if (!(await cat.evaluate((el) => (el as HTMLDetailsElement).open))) await cat.locator("summary").click();
+  await cat.getByLabel(`Quantité : ${nom}, ${taille === "mini" ? "mini donuts" : "donuts classiques"}`, { exact: true }).fill(String(quantite));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -141,19 +161,43 @@ test("formulaire vide : messages d'erreur et rien n'est envoyé", async ({ page 
   expect(await appels(page)).toHaveLength(0);
 });
 
-test("calendrier : dates à moins de 7 jours bloquées avec explication", async ({ page }) => {
-  const f = await ouvrir(page, /Anniversaire/);
-  await page.locator("form").getByLabel("À emporter", { exact: true }).check(); // la date apparaît dès ce choix
-  const date = f.locator('[name="date"]');
-  await expect(date).toHaveAttribute("min", dansJours(7));
-  await expect(f.getByText(/au moins 7 jours/).first()).toBeVisible();
-  await expect(f.getByText(/fermée le dimanche/).first()).toBeVisible();
+test("calendrier : les 5 prochains jours et les dimanches sont bloqués sur tous les formulaires", async ({ page }) => {
+  const verifier = async (f: ReturnType<Page["locator"]>) => {
+    await expect(f.getByRole("table")).toBeVisible();
+    await expect(f.getByText(/au moins 5 jours/).first()).toBeVisible();
+    await expect(f.getByText(/fermée le dimanche/).first()).toBeVisible();
+    const jours = await joursDisponibles(page);
+    expect(jours.length).toBeGreaterThan(0);
+    for (const d of jours) {
+      expect(d >= dansJours(5)).toBe(true); // jamais avant J+5
+      expect(new Date(d + "T00:00:00Z").getUTCDay()).not.toBe(0); // jamais un dimanche
+    }
+    expect(jours[0]).toBe(ouvrable(5)); // le premier jour proposé est J+5 (ou le lundi suivant)
+    await expect(f.locator(`button[data-date="${dansJours(4)}"]`)).toBeDisabled(); // J+4 bloqué (si affiché)
+  };
+  // Anniversaire à emporter
+  let f = await ouvrir(page, /Anniversaire/);
+  await expect(f.locator('input[name="date"]')).toHaveCount(0);
+  await f.getByLabel("À emporter", { exact: true }).check();
+  await verifier(f);
+  // Commande personnalisée
+  f = await ouvrir(page, /Commande personnalisée/);
+  await verifier(f);
+  // Professionnel
+  f = await ouvrir(page, /professionnel/);
+  await verifier(f);
+});
+
+test("calendrier : sans date, le formulaire demande d'en choisir une", async ({ page }) => {
+  const f = await ouvrir(page, /Commande personnalisée/);
   await coordonnees(page);
-  await f.locator('[name="heure_retrait"]').fill("15:00");
+  await f.getByLabel("EVJF", { exact: true }).check();
+  await f.locator('[name="theme"]').fill("Rose");
   await f.locator('[name="nb_donuts"]').fill("12");
-  await page.getByLabel(/Boîte\(s\)/).check();
-  await finir(page, dansJours(3));
-  await expect(f.getByText(/choisissez une date à partir de J\+7/)).toBeVisible();
+  await f.getByLabel(/Boîte\(s\)/).check();
+  await f.locator('[name="heure_retrait"]').fill("14:00");
+  await finir(page, null);
+  await expect(f.getByText("Choisissez une date.")).toBeVisible();
   expect(await appels(page)).toHaveLength(0);
 });
 
@@ -207,7 +251,7 @@ test("STRASBOURG : anniversaire à emporter uniquement, envoi de bout en bout", 
   await expect(f.getByText("À Strasbourg, les anniversaires sont uniquement à emporter.")).toBeVisible();
   await expect(f.getByLabel("Sur place, à la boutique")).toHaveCount(0);
   await expect(f.getByText("Bougies et décoration")).toHaveCount(0);
-  await expect(f.getByRole("table")).toHaveCount(0); // pas de calendrier « sur place »
+  await expect(f.getByText("Créneau horaire souhaité")).toHaveCount(0); // pas de créneaux « sur place »
   await expect(f.locator('[name="heure_retrait"]')).toHaveAttribute("min", "09:30"); // Strasbourg ouvre à 9h30
   await expect(f.locator('[name="heure_retrait"]')).toHaveAttribute("max", "19:45");
   await expect(f.getByText("Entre 9h30 et 20h.")).toBeVisible();
@@ -360,8 +404,13 @@ test("ANNIVERSAIRE sur place : envoi de bout en bout + UTM", async ({ page }) =>
   await f.locator('[name="nb_minis"]').fill("6");
   await page.getByLabel(/Pièce montée/).check();
   await f.locator('[name="deco"]').check();
-  await cocherParfum(page, "Les Chocolatés", "Nutella");
-  await cocherParfum(page, "Le Festif", "Champagne");
+  // 12 donuts classiques + 6 mini à répartir entre les parfums
+  await parfum(page, "Les Chocolatés", "Nutella", 7);
+  await parfum(page, "Le Festif", "Champagne", 5);
+  await parfum(page, "Les Chocolatés", "Nutella", 4, "mini");
+  await parfum(page, "Les Fruités", "Fraise", 2, "mini");
+  await expect(f.getByRole("status").filter({ hasText: "Donuts classiques" })).toContainText("12 / 12");
+  await expect(f.getByRole("status").filter({ hasText: "Donuts classiques" })).toContainText("Mini donuts : 6 / 6");
   await f.locator('[name="theme"]').fill("Licorne, rose et doré");
   await expect(f.getByText(/sans pouvoir les reproduire à l'identique/)).toBeVisible();
   await f.locator('input[type="file"]').setInputFiles(["public/images/donut-p8.webp", "public/images/salle-p28.webp"]);
@@ -395,7 +444,7 @@ test("ANNIVERSAIRE sur place : envoi de bout en bout + UTM", async ({ page }) =>
       nb_minis: 6,
       presentation: "piece-montee",
       deco: "on",
-      parfums: ["Chocolatés : Nutella", "Festif : Champagne"],
+      repartition: { "Chocolatés : Nutella": { c: 7, m: 4 }, "Festif : Champagne": { c: 5, m: 0 }, "Fruités : Fraise": { c: 0, m: 2 } },
       theme: "Licorne, rose et doré",
     },
   });
@@ -403,7 +452,7 @@ test("ANNIVERSAIRE sur place : envoi de bout en bout + UTM", async ({ page }) =>
   expect(String(mail.json!.subject)).toMatch(/^\[ANNIVERSAIRE\] \[LYON\] Camille Martin – /);
   expect(mail.json!.to).toEqual(["donutsdonuts.lyonpartdieu@gmail.com"]);
   expect(mail.json!.reply_to).toBe("camille@example.com");
-  for (const t of ["Sur place", "14h00 – 15h00", "Léa", "s'occupe de tout", "Bougie d'anniversaire", "4 enfants × 3 € = 12 €", "Total options (bougie + ballons) : 14 €", "Pièce montée", "Chocolatés : Nutella", "Licorne, rose et doré", "utm_source=instagram"]) {
+  for (const t of ["Sur place", "14h00 – 15h00", "Léa", "s'occupe de tout", "Bougie d'anniversaire", "4 enfants × 3 € = 12 €", "Total options (bougie + ballons) : 14 €", "Pièce montée", "Nutella (Chocolatés) × 7", "Champagne (Festif) × 5", "Fraise (Fruités) × 2", "Licorne, rose et doré", "utm_source=instagram"]) {
     expect(String(mail.json!.text)).toContain(t);
   }
   const uploads = c.filter((x) => x.method === "POST" && x.path.startsWith("/storage/v1/object/inspirations/"));
@@ -425,7 +474,7 @@ test("PERSONNALISÉE avec image d'inspiration : envoi de bout en bout", async ({
   await f.locator('input[type="file"]').setInputFiles("public/images/donut-p2.webp");
   await f.locator('[name="nb_minis"]').fill("24");
   await page.getByLabel(/Bouquet de brochettes/).check();
-  await cocherParfum(page, "Les Fruités", "Framboise");
+  await parfum(page, "Les Fruités", "Framboise", 24, "mini");
   await f.locator('[name="heure_retrait"]').fill("11:30");
   await finir(page);
 
@@ -438,12 +487,104 @@ test("PERSONNALISÉE avec image d'inspiration : envoi de bout en bout", async ({
   expect(insert.json).toMatchObject({
     type: "personnalisee",
     image_path: expect.stringMatching(/\.(webp|jpg)$/),
-    details: { evenement: "Autre", evenement_autre: "Gender reveal", nb_minis: 24, presentation: "brochettes", heure_retrait: "11:30" },
+    details: { evenement: "Autre", evenement_autre: "Gender reveal", nb_minis: 24, presentation: "brochettes", heure_retrait: "11:30", repartition: { "Fruités : Framboise": { c: 0, m: 24 } }, parfums: ["Fruités : Framboise"] },
   });
   const mail = c.find((x) => x.path === "/emails")!;
   expect(String(mail.json!.subject)).toMatch(/^\[PERSONNALISÉE\] \[LYON\] Camille Martin – /);
   expect(String(mail.json!.html)).toContain("Voir la photo");
   expect(String(mail.json!.text)).toContain("Autre : Gender reveal");
+});
+
+test("parfums : quantité par parfum, total en direct, alerte s'il en manque ou s'il y en a trop, envoi bloqué", async ({ page }) => {
+  const f = await ouvrir(page, /Commande personnalisée/);
+  await expect(f.getByText(/Indiquez d'abord le nombre de donuts ci-dessus/)).toBeVisible();
+  await f.locator('[name="nb_donuts"]').fill("12");
+  const statut = f.getByRole("status");
+  await expect(statut).toContainText("Donuts classiques : 0 / 12");
+  await expect(statut).toContainText("Aucun parfum choisi"); // facultatif tant que rien n'est choisi
+  await parfum(page, "Les Chocolatés", "Nutella", 5);
+  await expect(statut).toContainText("5 / 12");
+  await expect(statut).toContainText("il en manque 7");
+  // boutons + et −
+  const cat = f.locator("details", { hasText: "Les Chocolatés" }).first();
+  await cat.getByRole("button", { name: "Un de plus : Nutella, donuts classiques" }).click();
+  await expect(cat.getByLabel("Quantité : Nutella, donuts classiques", { exact: true })).toHaveValue("6");
+  await cat.getByRole("button", { name: "Un de moins : Nutella, donuts classiques" }).click();
+  await expect(cat.getByLabel("Quantité : Nutella, donuts classiques", { exact: true })).toHaveValue("5");
+  await parfum(page, "Les Gourmands", "Spéculoos", 7);
+  await expect(statut).toContainText("12 / 12");
+  await expect(statut).toContainText("le compte est bon");
+  await parfum(page, "Les Chocolatés", "Nutella", 7);
+  await expect(statut).toContainText("14 / 12");
+  await expect(statut).toContainText("2 en trop");
+  // l'envoi est refusé tant que le compte n'est pas bon
+  await coordonnees(page);
+  await f.getByLabel("EVJF", { exact: true }).check();
+  await f.locator('[name="theme"]').fill("Rose et or");
+  await f.getByLabel(/Boîte\(s\)/).check();
+  await f.locator('[name="heure_retrait"]').fill("14:00");
+  await finir(page);
+  await expect(f.getByText("Vos parfums ne correspondent pas à votre commande : 2 donuts classiques en trop.")).toBeVisible();
+  expect(await appels(page)).toHaveLength(0);
+  // on corrige : le compte est bon, l'envoi passe
+  await parfum(page, "Les Chocolatés", "Nutella", 5);
+  await finir(page);
+  await expect(page.getByRole("status")).toContainText("Merci, la boutique vous recontacte sous 48 h");
+});
+
+test("parfums : 10 donuts de 6 parfums différents (60 donuts), enregistrés et envoyés dans l'e-mail", async ({ page }) => {
+  const f = await ouvrir(page, /Commande personnalisée/);
+  await coordonnees(page);
+  await f.getByLabel("Mariage", { exact: true }).check();
+  await f.locator('[name="theme"]').fill("Blanc et or");
+  await f.locator('[name="nb_donuts"]').fill("60");
+  await f.getByLabel(/Boîte\(s\)/).check();
+  const six: [string, string][] = [
+    ["Les Chocolatés", "Nutella"],
+    ["Les Chocolatés", "Kinder Maxi"],
+    ["Les Gourmands", "Bueno"],
+    ["Les Gourmands", "Caramel"],
+    ["Les Fruités", "Fraise"],
+    ["Les Fruités", "Mangue"],
+  ];
+  for (const [categorie, nom] of six) await parfum(page, categorie, nom, 10);
+  await expect(f.getByRole("status")).toContainText("60 / 60");
+  await expect(f.getByRole("status")).toContainText("le compte est bon");
+  await f.locator('[name="heure_retrait"]').fill("14:00");
+  await finir(page);
+  await expect(page.getByRole("status")).toContainText("Merci, la boutique vous recontacte sous 48 h");
+  const c = await appels(page);
+  const details = c.find((x) => x.path === "/rest/v1/demandes")!.json!.details as { repartition: Record<string, { c: number; m: number }>; parfums: string[] };
+  expect(Object.keys(details.repartition)).toHaveLength(6);
+  for (const q of Object.values(details.repartition)) expect(q).toEqual({ c: 10, m: 0 });
+  expect(details.parfums).toHaveLength(6);
+  const texte = String(c.find((x) => x.path === "/emails")!.json!.text);
+  for (const attendu of ["Nutella (Chocolatés) × 10", "Kinder Maxi (Chocolatés) × 10", "Bueno (Gourmands) × 10", "Caramel (Gourmands) × 10", "Fraise (Fruités) × 10", "Mangue (Fruités) × 10"]) {
+    expect(texte).toContain(attendu);
+  }
+});
+
+test("parfums : classiques et mini sont comptés séparément ; les fourrés n'existent pas en mini", async ({ page }) => {
+  const f = await ouvrir(page, /Commande personnalisée/);
+  await f.locator('[name="nb_donuts"]').fill("6");
+  await f.locator('[name="nb_minis"]').fill("6");
+  const statut = f.getByRole("status");
+  await expect(statut).toContainText("Donuts classiques : 0 / 6");
+  await expect(statut).toContainText("Mini donuts : 0 / 6");
+  const fourres = f.locator("details", { hasText: "Les Fourrés" }).first();
+  await fourres.locator("summary").click();
+  await expect(fourres.getByLabel("Quantité : Dubai, donuts classiques", { exact: true })).toBeVisible();
+  await expect(fourres.getByLabel("Quantité : Dubai, mini donuts", { exact: true })).toHaveCount(0);
+  await expect(fourres.getByText("Pas disponible en mini").first()).toBeVisible();
+  await parfum(page, "Les Chocolatés", "Nutella", 3);
+  await parfum(page, "Les Chocolatés", "Nutella", 6, "mini");
+  await expect(statut).toContainText("Donuts classiques : 3 / 6");
+  await expect(statut).toContainText("il en manque 3");
+  await expect(statut).toContainText("Mini donuts : 6 / 6");
+  // commande en mini uniquement : la catégorie des fourrés l'explique
+  await f.locator('[name="nb_donuts"]').fill("0");
+  await expect(statut).not.toContainText("Donuts classiques");
+  await expect(f.locator("details", { hasText: "Les Fourrés" }).first()).toContainText("n'existent pas en mini");
 });
 
 test("photos : 3 maximum, retrait possible", async ({ page }) => {
@@ -569,7 +710,7 @@ test("anti-spam : champ invisible rempli → rien n'est enregistré ni envoyé",
   expect(await appels(page)).toHaveLength(0);
 });
 
-test("le serveur refuse une date à moins de 7 jours même hors du site", async ({ page }) => {
+test("le serveur refuse une date à moins de 5 jours même hors du site", async ({ page }) => {
   const res = await page.request.post("/api/demande", {
     multipart: {
       type: "pro", t: String(Date.now() - 60_000), prenom: "A", nom: "B", telephone: "0612345678", email: "a@example.com",
@@ -578,7 +719,7 @@ test("le serveur refuse une date à moins de 7 jours même hors du site", async 
     },
   });
   expect(res.status()).toBe(422);
-  expect((await res.json()).erreurs.date).toMatch(/J\+7/);
+  expect((await res.json()).erreurs.date).toMatch(/J\+5/);
   expect(await appels(page)).toHaveLength(0);
 });
 
@@ -629,4 +770,36 @@ test("le serveur refuse un anniversaire sur place à Strasbourg ; sans boutique,
   expect(String(c.find((x) => x.path === "/emails")!.json!.subject)).toMatch(/\[LYON\]/);
   const inconnue = await page.request.post("/api/demande", { multipart: { ...base, boutique: "paris" } });
   expect(inconnue.status()).toBe(422);
+});
+
+test("le serveur contrôle la répartition des parfums", async ({ page }) => {
+  const base = {
+    type: "personnalisee", t: String(Date.now() - 60_000), prenom: "A", nom: "B", telephone: "0612345678", email: "a@example.com",
+    rgpd: "on", evenement: "EVJF", theme: "Rose", presentation: "boite", heure_retrait: "14:00", date: ouvrable(10),
+    nb_donuts: "12", nb_minis: "6",
+  };
+  const post = (repartition: unknown) => page.request.post("/api/demande", { multipart: { ...base, repartition: JSON.stringify(repartition) } });
+  // 12 classiques + 6 mini répartis exactement : accepté
+  const bon = await post({ "Chocolatés : Nutella": { c: 12, m: 6 } });
+  expect(bon.ok()).toBe(true);
+  expect(await appels(page)).toHaveLength(3); // insertion, e-mail, mise à jour du statut
+  await page.request.delete(`${MOCK}/__calls`);
+  // il en manque
+  const manque = await post({ "Chocolatés : Nutella": { c: 10, m: 6 } });
+  expect(manque.status()).toBe(422);
+  expect((await manque.json()).erreurs.parfums).toMatch(/il manque 2 donuts classiques/);
+  // trop
+  const trop = await post({ "Chocolatés : Nutella": { c: 12, m: 9 } });
+  expect((await trop.json()).erreurs.parfums).toMatch(/3 mini donuts en trop/);
+  // parfum inconnu, fourré en mini, quantité invalide
+  expect((await post({ "Chocolatés : Saumon": { c: 12, m: 6 } })).status()).toBe(422);
+  expect((await post({ "Fourrés : Dubai": { c: 12, m: 6 } })).status()).toBe(422);
+  expect((await post({ "Chocolatés : Nutella": { c: -1, m: 6 } })).status()).toBe(422);
+  expect((await page.request.post("/api/demande", { multipart: { ...base, repartition: "pas du json" } })).status()).toBe(422);
+  expect(await appels(page)).toHaveLength(0);
+  // aucun parfum choisi : accepté (à définir avec la boutique)
+  expect((await page.request.post("/api/demande", { multipart: base })).ok()).toBe(true);
+  // ancienne page : liste de parfums sans quantités, toujours acceptée
+  await page.request.delete(`${MOCK}/__calls`);
+  expect((await page.request.post("/api/demande", { multipart: { ...base, parfums: "Chocolatés : Nutella" } })).ok()).toBe(true);
 });

@@ -11,6 +11,9 @@ export const PRIX = {
 
 export const MINIMUM_DONUTS = 6;
 
+// Jours d'ouverture des boutiques (0 = dimanche … 6 = samedi) : du lundi au samedi.
+export const JOURS_OUVERTS = [1, 2, 3, 4, 5, 6];
+
 // Anniversaire sur place : jours ouverts, délai, créneaux et capacité.
 // Jours : 0 = dimanche, 1 = lundi … 3 = mercredi … 6 = samedi.
 export const JOURS_SUR_PLACE = [3, 6]; // mercredi et samedi

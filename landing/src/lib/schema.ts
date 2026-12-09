@@ -2,7 +2,8 @@
 // (messages d'erreur immédiats) et le serveur (contrôle final, non contournable).
 import { z } from "zod";
 import { BOUTIQUES, BOUTIQUE_IDS, CRENEAUX_SUR_PLACE, heureRetraitMax, plageHoraire, type BoutiqueId, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PARFUMS_A_DEFINIR, PRESENTATIONS, SOURCES, TOUS_LES_PARFUMS } from "./catalogue";
-import { dateMaximum, dateMinimum, dateMinimumSurPlace, estDimanche, jourSemaine } from "./dates";
+import { lireRepartition, messageEcart, type Repartition } from "./parfums";
+import { DELAI_MIN_JOURS, dateMaximum, dateMinimum, dateMinimumSurPlace, estDimanche, jourSemaine } from "./dates";
 
 export const TYPES = ["anniversaire", "personnalisee", "pro"] as const;
 export type TypeDemande = (typeof TYPES)[number];
@@ -43,7 +44,7 @@ function dateSouhaitee() {
   return z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Choisissez une date.")
-    .refine((d) => d >= dateMinimum(), "Nous avons besoin d'au moins 7 jours pour préparer votre commande : choisissez une date à partir de J+7.")
+    .refine((d) => d >= dateMinimum(), `Nous avons besoin d'au moins ${DELAI_MIN_JOURS} jours pour préparer votre commande : choisissez une date à partir de J+${DELAI_MIN_JOURS}.`)
     .refine((d) => d <= dateMaximum(), "Choisissez une date dans les 12 prochains mois.")
     .refine((d) => !estDimanche(d), "La boutique est fermée le dimanche : choisissez un autre jour.");
 }
@@ -78,11 +79,25 @@ function commande() {
     nb_minis: entier("Indiquez un nombre entier."),
     presentation,
     deco: z.literal("on").optional(),
-    parfums,
+    parfums, // ancienne liste de parfums (cases à cocher), toujours acceptée
+    // Nouvelle répartition : combien de donuts de chaque parfum (texte JSON envoyé par le formulaire)
+    repartition: z
+      .string()
+      .max(30000)
+      .optional()
+      .default("")
+      .transform((texte, ctx) => {
+        const r = lireRepartition(texte);
+        if (!r) {
+          ctx.addIssue({ code: "custom", message: "Répartition des parfums invalide." });
+          return z.NEVER;
+        }
+        return r;
+      }),
   };
 }
 
-type Commande = { nb_donuts: number; nb_minis: number; presentation: string };
+type Commande = { nb_donuts: number; nb_minis: number; presentation: string; repartition: Repartition };
 function verifierCommande(v: Commande, ctx: z.RefinementCtx) {
   if (v.nb_donuts + v.nb_minis < MINIMUM_DONUTS) {
     ctx.addIssue({ code: "custom", path: ["nb_donuts"], message: `Minimum ${MINIMUM_DONUTS} donuts par commande (classiques et mini confondus).` });
@@ -91,6 +106,9 @@ function verifierCommande(v: Commande, ctx: z.RefinementCtx) {
     ctx.addIssue({ code: "custom", path: ["nb_minis"], message: "Les brochettes se font avec des mini donuts : indiquez le nombre de mini donuts." });
   }
   // La pièce montée peut se faire avec des donuts classiques, des mini donuts, ou un mélange.
+  // Parfums : s'il y en a de choisis, le total doit correspondre exactement à la commande (sinon : « à définir »).
+  const ecart = messageEcart(v.repartition, v.nb_donuts, v.nb_minis);
+  if (ecart) ctx.addIssue({ code: "custom", path: ["parfums"], message: ecart });
 }
 
 export const anniversaireSchema = z
@@ -132,7 +150,7 @@ export const anniversaireSchema = z
       if (v.adultes > MAX_ADULTES_SUR_PLACE) ctx.addIssue({ code: "custom", path: ["adultes"], message: `Sur place, ${MAX_ADULTES_SUR_PLACE} adulte maximum par créneau.` });
     }
     if (v.mode === "a_emporter") {
-      if (v.date < dateMinimum()) ctx.addIssue({ code: "custom", path: ["date"], message: "Nous avons besoin d'au moins 7 jours pour préparer votre commande : choisissez une date à partir de J+7." });
+      if (v.date < dateMinimum()) ctx.addIssue({ code: "custom", path: ["date"], message: `Nous avons besoin d'au moins ${DELAI_MIN_JOURS} jours pour préparer votre commande : choisissez une date à partir de J+${DELAI_MIN_JOURS}.` });
       else if (v.date > dateMaximum()) ctx.addIssue({ code: "custom", path: ["date"], message: "Choisissez une date dans les 12 prochains mois." });
       else if (estDimanche(v.date)) ctx.addIssue({ code: "custom", path: ["date"], message: "La boutique est fermée le dimanche : choisissez un autre jour." });
       const e = erreurHeureRetrait(v.heure_retrait, v.boutique);

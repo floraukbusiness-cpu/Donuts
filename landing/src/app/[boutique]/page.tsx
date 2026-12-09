@@ -21,6 +21,7 @@ import {
   PRIX,
   type Boutique,
 } from "@/lib/catalogue";
+import { DELAI_MIN_JOURS } from "@/lib/dates";
 import { siteUrl } from "@/lib/site";
 
 // Une page par boutique : /lyon et /strasbourg (la page d'accueil « / » demande quelle boutique).
@@ -106,8 +107,8 @@ function faqPour(b: Boutique) {
   return [
     {
       q: "Combien de temps à l'avance dois-je commander ?",
-      r: `Au minimum une semaine avant la date souhaitée : c'est le temps qu'il nous faut pour préparer des donuts personnalisés. Le calendrier des formulaires ne propose donc que des dates à partir de J+7.${
-        b.surPlace ? " Pour un anniversaire sur place (mercredi et samedi), 5 jours à l'avance suffisent." : ""
+      r: `Au minimum ${DELAI_MIN_JOURS} jours avant la date souhaitée : c'est le temps qu'il nous faut pour préparer des donuts personnalisés. Le calendrier des formulaires ne propose donc que des dates à partir de J+${DELAI_MIN_JOURS}, du lundi au samedi.${
+        b.surPlace ? " Les anniversaires sur place ont lieu le mercredi et le samedi." : ""
       }`,
     },
     {
