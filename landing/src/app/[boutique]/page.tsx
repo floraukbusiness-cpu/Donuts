@@ -16,7 +16,8 @@ import {
   DECO,
   estBoutique,
   MINIMUM_DONUTS,
-  OFFRE_DOUZE,
+  OFFRE_EXEMPLE,
+  OFFRE_TEXTE,
   PRESENTATIONS,
   PRIX,
   type Boutique,
@@ -242,7 +243,10 @@ export default async function Page({ params }: { params: Promise<{ boutique: str
               </div>
               <div className="rounded-3xl border-[3px] border-dashed border-magenta bg-white p-6 shadow-sm">
                 <p className="font-titre text-xl font-semibold text-violet">🎁 Offre</p>
-                <p className="mt-1 text-lg font-bold">{OFFRE_DOUZE}</p>
+                <p className="mt-1 text-lg font-bold">{OFFRE_TEXTE}</p>
+                <p className="mt-1">
+                  Par exemple : {OFFRE_EXEMPLE} (donuts nappés et fourrés).
+                </p>
                 <p className="mt-1">Minimum {MINIMUM_DONUTS} donuts par commande.</p>
               </div>
             </div>

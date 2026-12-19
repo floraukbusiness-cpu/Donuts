@@ -101,12 +101,16 @@ export function RepartitionParfums({ nbDonuts, nbMinis, erreur }: Props) {
               }, 0);
               const toutSansMini = avecM && !avecC && cat.parfums.every((p) => SANS_MINI.has(parfumValue(cat, p)));
               return (
-                <details key={cat.id} className="rounded-xl border-2 border-[#ecd3e3] bg-white">
+                <details key={cat.id} className="group rounded-xl border-2 border-[#ecd3e3] bg-white">
                   <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 py-2 font-bold">
                     <span>
                       <span aria-hidden="true">{cat.emoji} </span>
                       {cat.titre}
                       {cat.note && <span className="block text-sm font-normal text-[#5d3a58]">{cat.note}</span>}
+                      <span className="mt-0.5 block text-sm font-bold text-magenta-fonce">
+                        <span className="group-open:hidden">▸ Cliquer pour voir les parfums</span>
+                        <span className="hidden group-open:inline">▾ Cliquer pour replier</span>
+                      </span>
                     </span>
                     {choisis > 0 && <span className="rounded-full bg-magenta px-2.5 py-0.5 text-sm text-white">{choisis}</span>}
                   </summary>

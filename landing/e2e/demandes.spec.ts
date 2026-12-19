@@ -495,6 +495,53 @@ test("PERSONNALISÉE avec image d'inspiration : envoi de bout en bout", async ({
   expect(String(mail.json!.text)).toContain("Autre : Gender reveal");
 });
 
+test("offre : tous les 9 donuts achetés, 3 offerts — affichée sur la page, encouragement dans le formulaire, mention dans l'e-mail", async ({ page }) => {
+  // même offre et mêmes prix dans les deux boutiques
+  for (const boutique of ["/lyon", "/strasbourg"]) {
+    await page.goto(boutique);
+    await expect(page.getByText("Tous les 9 donuts achetés, 3 donuts offerts")).toBeVisible();
+    await expect(page.getByText(/12 donuts = 9 payés \+ 3 offerts/)).toBeVisible();
+    await expect(page.getByText("3,50 €").first()).toBeVisible();
+    await expect(page.getByText(/12 donuts commandés = 1 donut offert/)).toHaveCount(0); // ancienne offre retirée
+  }
+  const f = await ouvrir(page, /Commande personnalisée/);
+  const offre = f.getByText(/🎁|offert/).filter({ hasText: /donut/ }).first();
+  await f.locator('[name="nb_donuts"]').fill("9");
+  await expect(f.getByText("Ajoutez 3 donuts pour avoir 3 donuts offerts !")).toBeVisible(); // il suffit de passer à 12
+  await f.locator('[name="nb_donuts"]').fill("11");
+  await expect(f.getByText("Ajoutez 1 donut pour avoir 3 donuts offerts !")).toBeVisible();
+  await f.locator('[name="nb_donuts"]').fill("12");
+  await expect(f.getByText("12 donuts dont 3 offerts (9 payés).")).toBeVisible();
+  await f.locator('[name="nb_donuts"]').fill("24");
+  await expect(f.getByText("24 donuts dont 6 offerts (18 payés).")).toBeVisible();
+  void offre;
+  // envoi : la boutique voit les donuts offerts
+  await coordonnees(page);
+  await f.getByLabel("Soirée", { exact: true }).check();
+  await f.locator('[name="theme"]').fill("Rose");
+  await f.getByLabel(/Boîte\(s\)/).check();
+  await f.locator('[name="heure_retrait"]').fill("14:00");
+  await f.locator('[name="nb_donuts"]').fill("12");
+  await finir(page);
+  await expect(page.getByRole("status")).toContainText("Merci, la boutique vous recontacte sous 48 h");
+  const mail = (await appels(page)).find((x) => x.path === "/emails")!;
+  expect(String(mail.json!.text)).toContain("Donuts classiques : 12 (dont 3 offerts : 9 à payer)");
+});
+
+test("parfums : chaque bandeau de catégorie indique « Cliquer pour voir les parfums »", async ({ page }) => {
+  for (const [carte, gauche] of [[/Commande personnalisée/, "personnalisée"], [/professionnel/, "pro"]] as const) {
+    const f = await ouvrir(page, carte);
+    if (gauche === "personnalisée") await f.locator('[name="nb_donuts"]').fill("12"); // les bandeaux apparaissent avec la commande
+    const bandeaux = f.locator("details > summary");
+    expect(await bandeaux.count()).toBe(5); // Chocolatés, Gourmands, Fruités, Fourrés, Festif
+    for (let i = 0; i < 5; i++) await expect(bandeaux.nth(i).getByText("Cliquer pour voir les parfums")).toBeVisible();
+    await bandeaux.first().click();
+    await expect(bandeaux.first().getByText("Cliquer pour replier")).toBeVisible();
+    await expect(bandeaux.first().getByText("Cliquer pour voir les parfums")).toBeHidden();
+    await expect(bandeaux.nth(1).getByText("Cliquer pour voir les parfums")).toBeVisible(); // les autres restent fermés
+  }
+});
+
 test("parfums : quantité par parfum, total en direct, alerte s'il en manque ou s'il y en a trop, envoi bloqué", async ({ page }) => {
   const f = await ouvrir(page, /Commande personnalisée/);
   await expect(f.getByText(/Indiquez d'abord le nombre de donuts ci-dessus/)).toBeVisible();

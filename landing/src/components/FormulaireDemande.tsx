@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_OUVERTS, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
+import { OFFRE_TEXTE, BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_OUVERTS, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
 import { DELAI_MIN_JOURS, dateMaximum, dateMinimum, dateMinimumSurPlace } from "@/lib/dates";
 import {
   EVENEMENTS,
@@ -19,6 +19,7 @@ import { Champ, Choix, Erreur, Liste, Zone } from "./champs";
 import { PhotosInspiration } from "./PhotosInspiration";
 import { RepartitionParfums } from "./RepartitionParfums";
 import { PHOTOS_TOTAL_MAX_OCTETS } from "@/lib/photos";
+import { messageOffre } from "@/lib/offre";
 
 type Props = { type: TypeDemande; utm: Partial<Record<(typeof UTM_KEYS)[number], string>>; boutique: BoutiqueId };
 
@@ -337,6 +338,13 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
             <Champ name="nb_donuts" label="Donuts classiques" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_donuts")} onChange={(e) => setNbDonuts(Math.max(0, parseInt(e.target.value, 10) || 0))} />
             <Champ name="nb_minis" label="Mini donuts" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_minis")} onChange={(e) => setNbMinis(Math.max(0, parseInt(e.target.value, 10) || 0))} />
           </div>
+          {nbDonuts > 0 && (
+            <p className="rounded-xl bg-[#fff3f9] p-3 font-bold text-magenta-fonce" aria-live="polite">
+              <span aria-hidden="true">🎁 </span>
+              {messageOffre(nbDonuts)}
+              {!messageOffre(nbDonuts) && OFFRE_TEXTE}
+            </p>
+          )}
           <Choix
             name="presentation"
             label="Présentation"

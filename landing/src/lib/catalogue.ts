@@ -34,7 +34,14 @@ export const CRENEAUX_SUR_PLACE: readonly string[] = (() => {
 // Capacité maximale par créneau
 export const MAX_ENFANTS_SUR_PLACE = 4;
 export const MAX_ADULTES_SUR_PLACE = 1;
-export const OFFRE_DOUZE = "12 donuts commandés = 1 donut offert";
+
+// Offre : tous les 9 donuts achetés, 3 donuts offerts (soit des lots de 12 donuts dont 3 offerts).
+// S'applique aux donuts classiques (nappés / fourrés, 3,50 €) ; même offre et mêmes prix à Lyon et à Strasbourg.
+export const OFFRE_PAYES = 9;
+export const OFFRE_OFFERTS = 3;
+export const OFFRE_LOT = OFFRE_PAYES + OFFRE_OFFERTS; // 12
+export const OFFRE_TEXTE = `Tous les ${OFFRE_PAYES} donuts achetés, ${OFFRE_OFFERTS} donuts offerts`;
+export const OFFRE_EXEMPLE = `${OFFRE_LOT} donuts = ${OFFRE_PAYES} payés + ${OFFRE_OFFERTS} offerts`;
 
 export const PRESENTATIONS = [
   { id: "boite", label: "Boîte(s)", detail: "Incluse" },

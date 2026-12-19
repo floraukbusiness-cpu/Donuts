@@ -1,4 +1,5 @@
 // Mise en forme de l'e-mail de notification envoyé à la boutique.
+import { offre } from "./offre";
 import { phrases, type Repartition } from "./parfums";
 import { BALLON, BOUGIE, BOUTIQUES, DECO, PRESENTATIONS, type BoutiqueId } from "./catalogue";
 import { formatDateFr } from "./dates";
@@ -26,7 +27,7 @@ function lignesParfums(d: { parfums: string[]; repartition?: Repartition }): Lig
 
 function lignesCommande(d: { nb_donuts: number; nb_minis: number; presentation: string; deco?: string; parfums: string[]; repartition?: Repartition }): Ligne[] {
   return [
-    ["Donuts classiques", String(d.nb_donuts)],
+    ["Donuts classiques", d.nb_donuts > 0 && offre(d.nb_donuts).offerts > 0 ? `${d.nb_donuts} (dont ${offre(d.nb_donuts).offerts} offerts : ${offre(d.nb_donuts).payes} à payer)` : String(d.nb_donuts)],
     ["Mini donuts", String(d.nb_minis)],
     ["Présentation", presentationLabel(d.presentation)],
     [DECO.label, d.deco === "on" ? `Oui (${DECO.detail})` : "Non"],
