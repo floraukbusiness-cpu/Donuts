@@ -14,6 +14,12 @@ const presentationLabel = (id: string) => {
   return p ? `${p.label} (${p.detail})` : id;
 };
 
+/** « 12 (dont 3 offerts : 9 à payer) » quand l'offre s'applique, sinon le nombre seul. */
+function avecOffre(n: number, taille: "c" | "m"): string {
+  const o = offre(n, taille);
+  return o.offerts > 0 ? `${n} (dont ${o.offerts} offerts : ${o.payes} à payer)` : String(n);
+}
+
 function lignesParfums(d: { parfums: string[]; repartition?: Repartition }): Ligne[] {
   const r = d.repartition ?? {};
   if (Object.keys(r).length === 0) return [["Parfums", d.parfums.length ? d.parfums.join(", ") : "Non précisés (à définir avec la boutique)"]];
@@ -27,8 +33,8 @@ function lignesParfums(d: { parfums: string[]; repartition?: Repartition }): Lig
 
 function lignesCommande(d: { nb_donuts: number; nb_minis: number; presentation: string; deco?: string; parfums: string[]; repartition?: Repartition }): Ligne[] {
   return [
-    ["Donuts classiques", d.nb_donuts > 0 && offre(d.nb_donuts).offerts > 0 ? `${d.nb_donuts} (dont ${offre(d.nb_donuts).offerts} offerts : ${offre(d.nb_donuts).payes} à payer)` : String(d.nb_donuts)],
-    ["Mini donuts", String(d.nb_minis)],
+    ["Donuts classiques", avecOffre(d.nb_donuts, "c")],
+    ["Mini donuts", avecOffre(d.nb_minis, "m")],
     ["Présentation", presentationLabel(d.presentation)],
     [DECO.label, d.deco === "on" ? `Oui (${DECO.detail})` : "Non"],
     ...lignesParfums(d),

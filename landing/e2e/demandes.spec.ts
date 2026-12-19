@@ -499,13 +499,20 @@ test("offre : tous les 9 donuts achetés, 3 offerts — affichée sur la page, e
   // même offre et mêmes prix dans les deux boutiques
   for (const boutique of ["/lyon", "/strasbourg"]) {
     await page.goto(boutique);
-    await expect(page.getByText("Tous les 9 donuts achetés, 3 donuts offerts")).toBeVisible();
+    await expect(page.getByText("Donuts : tous les 9 achetés, 3 offerts")).toBeVisible();
+    await expect(page.getByText("Mini donuts : tous les 18 achetés, 6 offerts")).toBeVisible();
+    await expect(page.getByText(/24 mini donuts = 18 payés \+ 6 offerts/)).toBeVisible();
+    // prix du menu de la boutique
+    await expect(page.getByText("Donut Dubai :")).toContainText("4,00 €");
+    await expect(page.getByText("Boîte de 6 donuts").locator("..")).toContainText("16,90 €");
+    await expect(page.getByText("Boîte de 6 donuts").locator("..")).toContainText("5 + 1 offert");
+    await expect(page.getByText("Boîte de 12 donuts").locator("..")).toContainText("29,90 €");
+    await expect(page.getByText("Boîte de 12 donuts").locator("..")).toContainText("9 + 3 offerts");
     await expect(page.getByText(/12 donuts = 9 payés \+ 3 offerts/)).toBeVisible();
     await expect(page.getByText("3,50 €").first()).toBeVisible();
     await expect(page.getByText(/12 donuts commandés = 1 donut offert/)).toHaveCount(0); // ancienne offre retirée
   }
   const f = await ouvrir(page, /Commande personnalisée/);
-  const offre = f.getByText(/🎁|offert/).filter({ hasText: /donut/ }).first();
   await f.locator('[name="nb_donuts"]').fill("9");
   await expect(f.getByText("Ajoutez 3 donuts pour avoir 3 donuts offerts !")).toBeVisible(); // il suffit de passer à 12
   await f.locator('[name="nb_donuts"]').fill("11");
@@ -514,7 +521,10 @@ test("offre : tous les 9 donuts achetés, 3 offerts — affichée sur la page, e
   await expect(f.getByText("12 donuts dont 3 offerts (9 payés).")).toBeVisible();
   await f.locator('[name="nb_donuts"]').fill("24");
   await expect(f.getByText("24 donuts dont 6 offerts (18 payés).")).toBeVisible();
-  void offre;
+  // mini donuts : 24 = 18 payés + 6 offerts
+  await f.locator('[name="nb_minis"]').fill("24");
+  await expect(f.getByText("24 mini donuts dont 6 offerts (18 payés).")).toBeVisible();
+  await f.locator('[name="nb_minis"]').fill("0");
   // envoi : la boutique voit les donuts offerts
   await coordonnees(page);
   await f.getByLabel("Soirée", { exact: true }).check();

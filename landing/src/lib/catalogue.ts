@@ -7,6 +7,9 @@
 export const PRIX = {
   donut: "3,50 €", // donut nappé ou fourré
   mini: "1,75 €", // mini donut nappé
+  dubai: "4,00 €", // donut Dubai (fourré), d'après le menu de la boutique
+  boite6: "16,90 €", // boîte de 6 donuts : 5 + 1 offert
+  boite12: "29,90 €", // boîte de 12 donuts : 9 + 3 offerts
 } as const;
 
 export const MINIMUM_DONUTS = 6;
@@ -35,13 +38,19 @@ export const CRENEAUX_SUR_PLACE: readonly string[] = (() => {
 export const MAX_ENFANTS_SUR_PLACE = 4;
 export const MAX_ADULTES_SUR_PLACE = 1;
 
-// Offre : tous les 9 donuts achetés, 3 donuts offerts (soit des lots de 12 donuts dont 3 offerts).
-// S'applique aux donuts classiques (nappés / fourrés, 3,50 €) ; même offre et mêmes prix à Lyon et à Strasbourg.
-export const OFFRE_PAYES = 9;
-export const OFFRE_OFFERTS = 3;
-export const OFFRE_LOT = OFFRE_PAYES + OFFRE_OFFERTS; // 12
-export const OFFRE_TEXTE = `Tous les ${OFFRE_PAYES} donuts achetés, ${OFFRE_OFFERTS} donuts offerts`;
-export const OFFRE_EXEMPLE = `${OFFRE_LOT} donuts = ${OFFRE_PAYES} payés + ${OFFRE_OFFERTS} offerts`;
+// Offre : le client indique le nombre TOTAL de donuts qu'il veut (offerts compris) ; chaque lot compte des
+// donuts payés et des donuts offerts. Même offre et mêmes prix à Lyon et à Strasbourg.
+//   donuts classiques : lot de 12 = 9 payés + 3 offerts   (3,50 € le donut)
+//   mini donuts       : lot de 24 = 18 payés + 6 offerts  (1,75 € le mini : le double des classiques)
+export const OFFRE = {
+  c: { payes: 9, offerts: 3 },
+  m: { payes: 18, offerts: 6 },
+} as const;
+export const OFFRE_LOT = { c: OFFRE.c.payes + OFFRE.c.offerts, m: OFFRE.m.payes + OFFRE.m.offerts } as const; // 12 et 24
+export const OFFRE_TEXTE = `Donuts : tous les ${OFFRE.c.payes} achetés, ${OFFRE.c.offerts} offerts`;
+export const OFFRE_EXEMPLE = `${OFFRE_LOT.c} donuts = ${OFFRE.c.payes} payés + ${OFFRE.c.offerts} offerts`;
+export const OFFRE_MINI_TEXTE = `Mini donuts : tous les ${OFFRE.m.payes} achetés, ${OFFRE.m.offerts} offerts`;
+export const OFFRE_MINI_EXEMPLE = `${OFFRE_LOT.m} mini donuts = ${OFFRE.m.payes} payés + ${OFFRE.m.offerts} offerts`;
 
 export const PRESENTATIONS = [
   { id: "boite", label: "Boîte(s)", detail: "Incluse" },

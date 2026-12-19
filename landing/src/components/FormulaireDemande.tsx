@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { OFFRE_TEXTE, BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_OUVERTS, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
+import { OFFRE_MINI_TEXTE, OFFRE_TEXTE, BALLON, BOUGIE, BOUTIQUES, heureLisible, heureRetraitMax, type BoutiqueId, CRENEAUX_SUR_PLACE, DECO, JOURS_OUVERTS, JOURS_SUR_PLACE, MAX_ADULTES_SUR_PLACE, MAX_ENFANTS_SUR_PLACE, MINIMUM_DONUTS, PRESENTATIONS, PRIX, SOURCES } from "@/lib/catalogue";
 import { DELAI_MIN_JOURS, dateMaximum, dateMinimum, dateMinimumSurPlace } from "@/lib/dates";
 import {
   EVENEMENTS,
@@ -332,18 +332,27 @@ export function FormulaireDemande({ type, utm, boutique }: Props) {
       {type !== "pro" && (
         <Groupe titre="Votre commande">
           <p className="aide">
-            Donut nappé ou fourré : {PRIX.donut} · Mini donut : {PRIX.mini} · Minimum {MINIMUM_DONUTS} donuts.
+            Donut nappé ou fourré : {PRIX.donut} (Dubai : {PRIX.dubai}) · Mini donut : {PRIX.mini} · Boîte de 6 : {PRIX.boite6} · Boîte de 12 : {PRIX.boite12} · Minimum {MINIMUM_DONUTS} donuts.
           </p>
           <div className="grid grid-cols-2 gap-4">
             <Champ name="nb_donuts" label="Donuts classiques" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_donuts")} onChange={(e) => setNbDonuts(Math.max(0, parseInt(e.target.value, 10) || 0))} />
             <Champ name="nb_minis" label="Mini donuts" type="number" inputMode="numeric" min={0} max={5000} erreur={err("nb_minis")} onChange={(e) => setNbMinis(Math.max(0, parseInt(e.target.value, 10) || 0))} />
           </div>
-          {nbDonuts > 0 && (
-            <p className="rounded-xl bg-[#fff3f9] p-3 font-bold text-magenta-fonce" aria-live="polite">
-              <span aria-hidden="true">🎁 </span>
-              {messageOffre(nbDonuts)}
-              {!messageOffre(nbDonuts) && OFFRE_TEXTE}
-            </p>
+          {(nbDonuts > 0 || nbMinis > 0) && (
+            <div className="space-y-1 rounded-xl bg-[#fff3f9] p-3 font-bold text-magenta-fonce" aria-live="polite">
+              {nbDonuts > 0 && (
+                <p>
+                  <span aria-hidden="true">🎁 </span>
+                  {messageOffre(nbDonuts, "c") || OFFRE_TEXTE}
+                </p>
+              )}
+              {nbMinis > 0 && (
+                <p>
+                  <span aria-hidden="true">🎁 </span>
+                  {messageOffre(nbMinis, "m") || OFFRE_MINI_TEXTE}
+                </p>
+              )}
+            </div>
           )}
           <Choix
             name="presentation"

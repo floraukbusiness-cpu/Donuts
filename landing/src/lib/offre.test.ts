@@ -14,6 +14,15 @@ describe("offre : tous les 9 donuts achetés, 3 offerts", () => {
     expect(offre(0)).toMatchObject({ offerts: 0, payes: 0 });
     expect(offre(-4)).toMatchObject({ total: 0 });
   });
+  it("mini donuts : lot de 24 = 18 payés + 6 offerts", () => {
+    expect(offre(24, "m")).toMatchObject({ offerts: 6, payes: 18 });
+    expect(offre(48, "m")).toMatchObject({ offerts: 12, payes: 36 });
+    expect(offre(23, "m")).toMatchObject({ offerts: 0, payes: 23, manque: 1 });
+    expect(offre(30, "m")).toMatchObject({ offerts: 6, payes: 24, manque: 18 });
+    expect(messageOffre(24, "m")).toBe("24 mini donuts dont 6 offerts (18 payés).");
+    expect(messageOffre(20, "m")).toBe("Ajoutez 4 mini donuts pour avoir 6 mini donuts offerts !");
+    expect(messageOffre(11, "m")).toBe(""); // trop loin du lot de 24
+  });
   it("messages d'encouragement", () => {
     expect(messageOffre(0)).toBe("");
     expect(messageOffre(9)).toBe("Ajoutez 3 donuts pour avoir 3 donuts offerts !");

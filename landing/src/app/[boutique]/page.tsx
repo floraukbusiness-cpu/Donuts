@@ -17,6 +17,8 @@ import {
   estBoutique,
   MINIMUM_DONUTS,
   OFFRE_EXEMPLE,
+  OFFRE_MINI_EXEMPLE,
+  OFFRE_MINI_TEXTE,
   OFFRE_TEXTE,
   PRESENTATIONS,
   PRIX,
@@ -236,6 +238,9 @@ export default async function Page({ params }: { params: Promise<{ boutique: str
               <div className="rounded-3xl bg-magenta p-6 text-white shadow-sm">
                 <p className="font-titre text-xl font-semibold">Donut nappé ou fourré</p>
                 <p className="mt-1 font-titre text-4xl font-bold">{PRIX.donut}</p>
+                <p className="mt-2">
+                  Donut Dubai : <strong>{PRIX.dubai}</strong>
+                </p>
               </div>
               <div className="rounded-3xl bg-violet p-6 text-white shadow-sm">
                 <p className="font-titre text-xl font-semibold">Mini donut nappé</p>
@@ -244,10 +249,23 @@ export default async function Page({ params }: { params: Promise<{ boutique: str
               <div className="rounded-3xl border-[3px] border-dashed border-magenta bg-white p-6 shadow-sm">
                 <p className="font-titre text-xl font-semibold text-violet">🎁 Offre</p>
                 <p className="mt-1 text-lg font-bold">{OFFRE_TEXTE}</p>
-                <p className="mt-1">
-                  Par exemple : {OFFRE_EXEMPLE} (donuts nappés et fourrés).
-                </p>
+                <p className="mt-1">Par exemple : {OFFRE_EXEMPLE}.</p>
+                <p className="mt-3 text-lg font-bold">{OFFRE_MINI_TEXTE}</p>
+                <p className="mt-1">Par exemple : {OFFRE_MINI_EXEMPLE}.</p>
                 <p className="mt-1">Minimum {MINIMUM_DONUTS} donuts par commande.</p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-3xl bg-white p-6 shadow-sm">
+                <p className="font-titre text-xl font-semibold text-violet">Boîte de 6 donuts</p>
+                <p className="mt-1 font-titre text-3xl font-bold text-magenta-fonce">{PRIX.boite6}</p>
+                <p className="font-bold">5 + 1 offert</p>
+              </div>
+              <div className="rounded-3xl bg-white p-6 shadow-sm">
+                <p className="font-titre text-xl font-semibold text-violet">Boîte de 12 donuts</p>
+                <p className="mt-1 font-titre text-3xl font-bold text-magenta-fonce">{PRIX.boite12}</p>
+                <p className="font-bold">9 + 3 offerts</p>
               </div>
             </div>
 
